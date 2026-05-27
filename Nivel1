@@ -1,0 +1,86 @@
+extends Node2D
+
+@onready var player = $Player
+var habitaciones: Array = []
+var habitacion_actual = null
+var puerta_actual = null
+
+var habitacion_siguiente = null
+
+func _ready() -> void:
+	habitaciones = $Bases.get_children()
+	for habitacion in habitaciones:
+		habitacion.hide()
+	habitacion_actual = habitaciones[0]
+	habitacion_actual.show()
+	
+	for puerta in get_tree().get_nodes_in_group("puerta"):
+		puerta.body_entered.connect(_on_puerta_entered.bind(puerta))
+		puerta.body_exited.connect(_on_puerta_exited.bind(puerta))
+
+func _process(_delta: float) -> void:
+	if Input.is_action_just_pressed("ui_accept") and puerta_actual != null:
+		procesar_interaccion_puerta(puerta_actual)
+
+func aparecer_habitaciones():
+	if habitacion_actual != null:
+		habitacion_actual.hide()
+	var elegida = habitaciones.pick_random()
+	while elegida == habitacion_actual:
+		elegida = habitaciones.pick_random()
+	elegida.show()
+	habitacion_actual = elegida
+
+func _on_puerta_entered(body: CharacterBody2D, puerta: Area2D):
+	if body == player:
+		puerta_actual = puerta
+
+func _on_puerta_exited(body: Node2D, puerta: Area2D):
+	if body == player and puerta_actual == puerta:
+		puerta_actual = null
+
+func procesar_interaccion_puerta(puerta: Area2D) -> void:
+	var direccion_salida = ""
+	
+	if puerta.is_in_group("PuertaUp"):
+		direccion_salida = "Up"
+	elif puerta.is_in_group("PuertaDown"):
+		direccion_salida = "Down"
+	elif puerta.is_in_group("PuertaLeft"):
+		direccion_salida = "Left"
+	elif puerta.is_in_group("PuertaRight"):
+		direccion_salida = "Right"
+
+	if direccion_salida != "":
+		aparecer_habitaciones()
+		posicionar_player(direccion_salida)
+
+func posicionar_player(direccion: String):
+	var grupo_destino = ""
+	var offset = Vector2.ZERO
+	
+	match direccion:
+		"Up":
+			grupo_destino = "PuertaDown"
+			offset = Vector2(0, -30)
+		"Down":
+			grupo_destino = "PuertaUp"
+			offset = Vector2(0, 30)
+		"Left":
+			grupo_destino = "PuertaRight"
+			offset = Vector2(-30, 0)
+		"Right":
+			grupo_destino = "PuertaLeft"
+			offset = Vector2(30, 0)
+	var puerta_destino = encontrar_puerta_destino(habitacion_actual, grupo_destino)
+	
+	if puerta_destino != null:
+		player.global_position = puerta_destino.global_position + offset
+		puerta_actual = null
+
+func encontrar_puerta_destino(habitacion: Node, grupo: String) -> Area2D:
+	var todas_las_puertas = get_tree().get_nodes_in_group(grupo)
+	for p in todas_las_puertas:
+		if habitacion.is_ancestor_of(p):
+			return p
+	return null
